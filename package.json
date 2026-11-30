@@ -2,10 +2,10 @@
   "name": "meridian-hms",
   "version": "0.1.0",
   "private": true,
-  "description": "Meridian Hospital Management System client demo",
+  "description": "Meridian Hospital Management System application",
   "engines": { "node": ">=24" },
   "scripts": {
-    "start": "node server.cjs",
+    "start": "node --env-file-if-exists=.env server.cjs",
     "test": "node --test"
   }
 }

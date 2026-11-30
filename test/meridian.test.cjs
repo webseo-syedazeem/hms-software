@@ -20,7 +20,7 @@ test('access, record changes, and audit events work over HTTP', async t => {
   const port = Number(process.env.MERIDIAN_TEST_PORT || 4189);
   const server = spawn(process.execPath, ['server.cjs'], {
     cwd: root,
-    env: { ...process.env, MERIDIAN_PORT: String(port), MERIDIAN_DB: ':memory:', MERIDIAN_DEMO_CODE: 'test-only-code' },
+    env: { ...process.env, MERIDIAN_PORT: String(port), MERIDIAN_DB: ':memory:', MERIDIAN_ACCESS_CODE: 'test-only-code-12345' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   t.after(() => server.kill());
@@ -29,16 +29,17 @@ test('access, record changes, and audit events work over HTTP', async t => {
     server.once('error', error => { clearTimeout(timer); reject(error); });
     server.once('exit', code => { clearTimeout(timer); reject(Error('Server exited: ' + code)); });
     server.stdout.on('data', chunk => {
-      if (chunk.toString().includes('Meridian Demo:')) { clearTimeout(timer); resolve(); }
+      if (chunk.toString().includes('Meridian HMS:')) { clearTimeout(timer); resolve(); }
     });
   });
   const base = 'http://127.0.0.1:' + port;
   assert.equal((await fetch(base + '/api/records')).status, 401);
   const login = await fetch(base + '/login', {
-    method: 'POST', redirect: 'manual', body: new URLSearchParams({ code: 'test-only-code' })
+    method: 'POST', redirect: 'manual', body: new URLSearchParams({ code: 'test-only-code-12345' })
   });
   assert.equal(login.status, 303);
   const Cookie = login.headers.get('set-cookie').split(';')[0];
+  assert.deepEqual(await (await fetch(base + '/api/records', { headers: { Cookie } })).json(), {});
   const post = record => fetch(base + '/api/records', {
     method: 'POST', headers: { Cookie, 'Content-Type': 'application/json' },
     body: JSON.stringify({ facility: 0, module: 0, record })

@@ -6,8 +6,12 @@ const { randomBytes, timingSafeEqual } = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 
 const port = Number(process.env.MERIDIAN_PORT || 4178);
-const accessCode = process.env.MERIDIAN_DEMO_CODE || randomBytes(6).toString('base64url');
-const db = new DatabaseSync(process.env.MERIDIAN_DB || path.join(__dirname, 'meridian-demo.sqlite'));
+const accessCode = process.env.MERIDIAN_ACCESS_CODE;
+if (!accessCode || accessCode.length < 16) {
+  console.error('Set MERIDIAN_ACCESS_CODE to a unique access code of at least 16 characters.');
+  process.exit(1);
+}
+const db = new DatabaseSync(process.env.MERIDIAN_DB || path.join(__dirname, 'meridian.sqlite'));
 db.exec(`
   PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS records (
@@ -23,26 +27,12 @@ db.exec(`
     seq INTEGER PRIMARY KEY, timestamp TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     action TEXT NOT NULL, facility INTEGER NOT NULL, module INTEGER NOT NULL, record_id TEXT NOT NULL
   );
-  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY);
 `);
 const dashboardPath = path.join(__dirname, 'index.html');
-const seed = JSON.parse(fs.readFileSync(path.join(__dirname, 'seed.json'), 'utf8'));
-if (!db.prepare("SELECT 1 FROM meta WHERE key='fixtures'").get()) {
-  const insert = db.prepare('INSERT INTO records(facility,module,id,title,workflow,detail,status) VALUES(?,?,?,?,?,?,?)');
-  db.exec('BEGIN');
-  try {
-    for (const row of seed) insert.run(...row);
-    db.prepare("INSERT INTO meta(key) VALUES('fixtures')").run();
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
 const sessions = new Map();
 const maxAge = 8 * 60 * 60;
 const loginPage = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · Meridian HMS</title><style>
-*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:radial-gradient(at top right,#3b766c,#122d35 60%);color:#173538;font:16px system-ui;padding:20px}main{width:min(100%,430px);padding:32px;background:#f7fcfa;border-radius:20px}h1{font-size:38px;letter-spacing:-.06em;margin:16px 0 7px}p{line-height:1.5;color:#436365}label{display:block;font-weight:700}input,button{border-radius:8px;width:100%;padding:12px;margin:6px 0 10px;font:inherit}input{border:1px solid #77a499}button{background:#146b5e;border:0;color:#fff;font-weight:700;cursor:pointer}a{color:#146b5e}strong{background:#c8f0df;padding:6px 11px;border-radius:7px}</style><main><strong>✚ Meridian</strong><h1>Hospital workspace</h1><p>Sign in with the demo access code shown in the Meridian server window.</p>{{error}}<form action="/login" method="post"><label for="code">Demo access code</label><input id="code" name="code" type="password" required autocomplete="current-password"><button>Open workspace</button></form><p>Client demonstration · fictional records</p></main></html>`;
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100vh;background:radial-gradient(at top right,#3b766c,#122d35 60%);color:#173538;font:16px system-ui;padding:20px}main{width:min(100%,430px);padding:32px;background:#f7fcfa;border-radius:20px}h1{font-size:38px;letter-spacing:-.06em;margin:16px 0 7px}p{line-height:1.5;color:#436365}label{display:block;font-weight:700}input,button{border-radius:8px;width:100%;padding:12px;margin:6px 0 10px;font:inherit}input{border:1px solid #77a499}button{background:#146b5e;border:0;color:#fff;font-weight:700;cursor:pointer}a{color:#146b5e}strong{background:#c8f0df;padding:6px 11px;border-radius:7px}</style><main><strong>✚ Meridian</strong><h1>Hospital workspace</h1><p>Enter the access code provided by your system administrator.</p>{{error}}<form action="/login" method="post"><label for="code">Access code</label><input id="code" name="code" type="password" required autocomplete="current-password"><button>Open workspace</button></form></main></html>`;
 
 function send(res, status, type, data, headers = {}) {
   res.writeHead(status, {
@@ -145,7 +135,7 @@ const server = http.createServer(async (req, res) => {
         return json(res, record.id ? 200 : 201, saved);
       } catch (error) {
         db.exec('ROLLBACK');
-        if (error.errcode === 2067) return json(res, 409, { error: 'A patient with this name already exists in this demo facility.' });
+        if (error.errcode === 2067) return json(res, 409, { error: 'A patient with this name already exists in this facility.' });
         throw error;
       }
     }
@@ -156,6 +146,5 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.listen(port, '127.0.0.1', () => {
-  console.log('Meridian Demo: http://127.0.0.1:' + port + '/');
-  console.log('Demo access code: ' + accessCode);
+  console.log('Meridian HMS: http://127.0.0.1:' + port + '/');
 });

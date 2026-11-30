@@ -7,5 +7,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node server.cjs
+node --env-file-if-exists=.env server.cjs
 pause
