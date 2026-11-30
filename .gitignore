@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.log
+.vercel/
+coverage/
+.DS_Store
+Thumbs.db
