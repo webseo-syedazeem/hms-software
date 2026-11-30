@@ -3,9 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "description": "Meridian Hospital Management System application",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.cjs",
     "test": "node --test"
+  },
+  "dependencies": {
+    "mongodb": "^7.9.1"
   }
 }

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/",
+      "destination": "/api/meridian?__route=home"
+    },
+    {
+      "source": "/login",
+      "destination": "/api/meridian?__route=login"
+    },
+    {
+      "source": "/api/records",
+      "destination": "/api/meridian?__route=records"
+    },
+    {
+      "source": "/api/audit",
+      "destination": "/api/meridian?__route=audit"
+    }
+  ],
+  "functions": {
+    "api/meridian.js": {
+      "includeFiles": "index.html"
+    }
+  }
+}

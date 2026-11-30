@@ -54,3 +54,33 @@ test('access, record changes, and audit events work over HTTP', async t => {
   const audit = await (await fetch(base + '/api/audit', { headers: { Cookie } })).json();
   assert.deepEqual(audit.map(({ action }) => action), ['Updated', 'Created']);
 });
+
+test('Vercel handler issues secure sessions and refuses a missing Atlas configuration', async () => {
+  const childCode = `
+    const assert=require('node:assert/strict');
+    const handler=require('./api/meridian.js');
+    const req=(url,method,body,cookie)=>({url,method,body,headers:{host:'meridian.example',cookie,'content-type':'application/x-www-form-urlencoded'}});
+    async function call(request){
+      const result={};
+      await handler(request,{writeHead(status,headers){Object.assign(result,{status,headers});},end(body){result.body=body;}});
+      return result;
+    }
+    (async()=>{
+      const login=await call(req('/api/meridian?__route=login','POST',{code:'test-only-code-12345'}));
+      assert.equal(login.status,303);
+      assert.match(login.headers['Set-Cookie'],/HttpOnly; SameSite=Strict; Max-Age=28800; Secure/);
+      const cookie=login.headers['Set-Cookie'].split(';')[0];
+      const home=await call(req('/api/meridian?__route=home','GET',undefined,cookie));
+      assert.equal(home.status,200);
+      const data=await call(req('/api/meridian?__route=records','GET',undefined,cookie));
+      assert.equal(data.status,503);
+    })().catch(error=>{console.error(error);process.exitCode=1;});
+  `;
+  await new Promise((resolve,reject)=>{
+    const child=spawn(process.execPath,['-e',childCode],{cwd:root,env:{...process.env,VERCEL:'1',MONGODB_URI:'',MERIDIAN_ACCESS_CODE:'test-only-code-12345'},stdio:['ignore','pipe','pipe']});
+    let errors='';
+    child.stderr.on('data',data=>{errors+=data;});
+    child.once('error',reject);
+    child.once('close',code=>code===0?resolve():reject(Error(errors||'Adapter test failed')));
+  });
+});
